@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>WebCode Studio</title>
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💻</text></svg>">
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #1e1e1e;
+    color: white;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+}
+
+header {
+    min-height: 65px;
+    background: #252526;
+    display: flex;
+    align-items: center;
+    padding: 10px 15px;
+    gap: 8px;
+    border-bottom: 2px solid #007acc;
+    flex-wrap: wrap;
+}
+
+header h2 {
+    margin: 0;
+    margin-right: auto;
+    color: #00aaff;
+}
+
+button {
+    background: #007acc;
+    color: white;
+    border: none;
+    padding: 10px 13px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:hover {
+    background: #009dff;
+    box-shadow: 0 0 12px #007acc;
+}
+
+body {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.sidebar {
+    width: 210px;
+    flex-shrink: 0;
+    background: #252526;
+    border-right: 1px solid #444;
+    overflow: auto;
+}
+
+.sidebar-title {
+    padding: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.file {
+    padding: 12px 15px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.file:hover {
+    background: #37373d;
+}
+
+.file.active {
+    background: #094771;
+}
+
+.filename {
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+.delete {
+    color: #ff6666;
+    font-size: 20px;
+}
+
+.delete:hover {
+    color: red;
+}
+
+.editor {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.tab {
+    background: #333333;
+    padding: 12px;
+    border-top: 2px solid #007acc;
+}
+
+#code {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+}
+
+#mediaPreview {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    padding: 20px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 20px;
+    overflow: auto;
+}
+
+#mediaPreview img,
+#mediaPreview video {
+    max-width: 100%;
+    max-height: 75vh;
+    object-fit: contain;
+}
+
+#mediaPreview audio {
+    max-width: 100%;
+}
+
+.preview {
+    width: 40%;
+    display: flex;
+    flex-direction: column;
+    border-left: 2px solid #007acc;
+}
+
+.preview-title {
+    background: #333333;
+    padding: 12px;
+}
+
+iframe {
+    flex: 1;
+    width: 100%;
+    border: none;
+    background: white;
+}
+
+footer {
+    min-height: 25px;
+    background: #007acc;
+    padding: 5px 12px;
+    font-size: 13px;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+
+    <h2>💻 WebCode Studio</h2>
+
+    <button onclick="newFile()">＋ Datei</button>
+
+    <button onclick="document.getElementById('imageUpload').click()">
+        🖼 Bild
+    </button>
+
+    <button onclick="document.getElementById('videoUpload').click()">
+        🎬 Video
+    </button>
+
+    <button onclick="document.getElementById('audioUpload').click()">
+        🎵 Audio
+    </button>
+
+    <button onclick="runCode()">▶ Run</button>
+
+    <button onclick="saveProject()">💾 Speichern</button>
+
+    <button onclick="downloadFile()">⬇ Download</button>
+
+    <button onclick="togglePreview()">🖥 Vorschau</button>
+
+    <button onclick="toggleFullscreen()">⛶ Vollbild</button>
+
+</header>
+
+<input type="file" id="imageUpload"
+       accept="image/*" multiple hidden>
+
+<input type="file" id="videoUpload"
+       accept="video/*" multiple hidden>
+
+<input type="file" id="audioUpload"
+       accept="audio/*" multiple hidden>
+
+
+<div class="workspace">
+
+    <div class="sidebar">
+
+        <div class="sidebar-title">
+            <b>EXPLORER</b>
+            <button onclick="newFile()">＋</button>
+        </div>
+
+        <div id="files"></div>
+
+    </div>
+
+    <div class="editor">
+
+        <div class="tab" id="currentTab">
+            index.html
+        </div>
+
+        <div id="code"></div>
+
+        <div id="mediaPreview"></div>
+
+    </div>
+
+    <div class="preview" id="previewPanel">
+
+        <div class="preview-title">
+            🌐 Live-Vorschau
+        </div>
+
+        <iframe id="preview"
+                sandbox="allow-scripts allow-modals">
+        </iframe>
+
+    </div>
+
+</div>
+
+<footer id="status">
+    Editor wird geladen...
+</footer>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js"></script>
+
+<script>
+
+/* STARTDATEIEN */
+
+let files = Object.assign(Object.create(null), {
+
+    "index.html": `<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Meine Webseite</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <h1>Hallo Welt!</h1>
+
+    <p>Willkommen auf meiner Webseite!</p>
+
+    <button onclick="hello()">
+        Klick mich!
+    </button>
+
+    <script src="script.js"><\/script>
+
+</body>
+</html>`,
+
+    "style.css": `body {
+    background: #111111;
+    color: white;
+    font-family: Arial;
+    text-align: center;
+}
+
+h1 {
+    color: cyan;
+}
+
+button {
+    background: blue;
+    color: white;
+    border: none;
+    padding: 15px 30px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+button:hover {
+    box-shadow: 0 0 20px cyan;
+}`,
+
+    "script.js": `function hello() {
+    alert("Hallo Welt!");
+}`
+
+});
+
+
+let mediaFiles = Object.create(null);
+
+let models = Object.create(null);
+
+let currentFile = "index.html";
+
+let previewFile = "index.html";
+
+let editor;
+
+let timer;
+
+let database;
+
+let previewVisible = true;
+
+
+/* STATUS */
+
+function status(text) {
+    document.getElementById("status").textContent = text;
+}
+
+
+/* INDEXEDDB DATENBANK */
+
+function openDatabase() {
+
+    return new Promise((resolve, reject) => {
+
+        const request = indexedDB.open(
+            "WebCodeStudioMedia", 1
+        );
+
+        request.onupgradeneeded = function () {
+
+            const db = request.result;
+
+            if (!db.objectStoreNames.contains("media")) {
+
+                db.createObjectStore("media", {
+                    keyPath: "name"
+                });
+
+            }
+
+        };
+
+        request.onsuccess = function () {
+
+            database = request.result;
+
+            resolve(database);
+
+        };
+
+        request.onerror = function () {
+            reject(request.error);
+        };
+
+    });
+
+}
+
+
+function storeMedia(file) {
+
+    return new Promise((resolve, reject) => {
+
+        const transaction = database.transaction(
+            "media", "readwrite"
+        );
+
+        transaction.objectStore("media").put({
+            name: file.name,
+            file: file
+        });
+
+        transaction.oncomplete = () => resolve();
+
+        transaction.onerror = () => reject(
+            transaction.error
+        );
+
+        transaction.onabort = () => reject(
+            transaction.error
+        );
+
+    });
+
+}
+
+
+function loadMedia() {
+
+    return new Promise((resolve, reject) => {
+
+        const transaction = database.transaction(
+            "media", "readonly"
+        );
+
+        const request = transaction
+            .objectStore("media").getAll();
+
+        request.onsuccess = function () {
+
+            request.result.forEach(item => {
+
+                mediaFiles[item.name] = {
+                    file: item.file,
+                    url: URL.createObjectURL(item.file)
+                };
+
+            });
+
+            resolve();
+
+        };
+
+        request.onerror = () => reject(request.error);
+
+    });
+
+}
+
+
+function removeMedia(name) {
+
+    return new Promise((resolve, reject) => {
+
+        const transaction = database.transaction(
+            "media", "readwrite"
+        );
+
+        transaction.objectStore("media").delete(name);
+
+        transaction.oncomplete = () => resolve();
+
+        transaction.onerror = () => reject(
+            transaction.error
+        );
+
+        transaction.onabort = () => reject(
+            transaction.error
+        );
+
+    });
+
+}
+
+
+/* GESPEICHERTEN CODE LADEN */
+
+try {
+
+    const saved = localStorage.getItem("webcode-project");
+
+    if (saved) {
+
+        files = Object.assign(
+            Object.create(null),
+            JSON.parse(saved)
+        );
+
+    }
+
+} catch (error) {
+
+    console.log(error);
+
+}
+
+if (!Object.hasOwn(files, "index.html")) {
+    files["index.html"] = "";
+}
+
+
+/* DATEITYP ERKENNEN */
+
+function getLanguage(name) {
+
+    name = name.toLowerCase();
+
+    if (name.endsWith(".html")) return "html";
+    if (name.endsWith(".css")) return "css";
+    if (name.endsWith(".js")) return "javascript";
+    if (name.endsWith(".json")) return "json";
+    if (name.endsWith(".xml")) return "xml";
+    if (name.endsWith(".md")) return "markdown";
+
+    return "plaintext";
+
+}
+
+
+/* DATEI-SYMBOLE */
+
+function getIcon(name) {
+
+    name = name.toLowerCase();
+
+    if (name.endsWith(".html")) return "🌐";
+    if (name.endsWith(".css")) return "🎨";
+    if (name.endsWith(".js")) return "⚡";
+    if (name.endsWith(".json")) return "📦";
+
+    if (/\.(png|jpg|jpeg|gif|svg|webp|ico|bmp|avif)$/.test(name))
+        return "🖼";
+
+    if (/\.(mp4|webm|ogg|mov|m4v)$/.test(name))
+        return "🎬";
+
+    if (/\.(mp3|wav|m4a|aac|flac|oga)$/.test(name))
+        return "🎵";
+
+    return "📄";
+
+}
+
+
+/* MONACO EDITOR LADEN */
+
+require.config({
+
+    paths: {
+        vs: "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs"
+    }
+
+});
+
+
+require(["vs/editor/editor.main"], async function () {
+
+    editor = monaco.editor.create(
+
+        document.getElementById("code"),
+
+        {
+
+            theme: "vs-dark",
+
+            fontSize: 16,
+
+            fontFamily: "Consolas, monospace",
+
+            automaticLayout: true,
+
+            lineNumbers: "on",
+
+            quickSuggestions: {
+                other: true,
+                comments: false,
+                strings: true
+            },
+
+            suggestOnTriggerCharacters: true,
+
+            autoClosingBrackets: "always",
+
+            autoClosingQuotes: "always",
+
+            autoIndent: "full",
+
+            tabCompletion: "on",
+
+            wordWrap: "on",
+
+            smoothScrolling: true,
+
+            cursorBlinking: "smooth",
+
+            formatOnPaste: true,
+
+            formatOnType: true,
+
+            tabSize: 4,
+
+            minimap: {
+                enabled: true
+            },
+
+            bracketPairColorization: {
+                enabled: true
+            },
+
+            padding: {
+                top: 15
+            }
+
+        }
+
+    );
+
+
+    /* AUTOMATISCHE HTML END-TAGS */
+
+    editor.onDidType(function (character) {
+
+        if (character !== ">") return;
+
+        if (!currentFile.toLowerCase().endsWith(".html"))
+            return;
+
+        const position = editor.getPosition();
+
+        const model = editor.getModel();
+
+        const text = model.getValueInRange({
+
+            startLineNumber: 1,
+            startColumn: 1,
+
+            endLineNumber: position.lineNumber,
+            endColumn: position.column
+
+        });
+
+        const match = text.match(
+            /<([a-zA-Z][a-zA-Z0-9-]*)(?:\s[^<>]*)?>$/
+        );
+
+        if (!match) return;
+
+        const tag = match[1];
+
+        const singleTags = [
+
+            "area", "base", "br", "col",
+            "embed", "hr", "img", "input",
+            "link", "meta", "param", "source",
+            "track", "wbr"
+
+        ];
+
+        if (singleTags.includes(tag.toLowerCase()))
+            return;
+
+        if (match[0].endsWith("/>")) return;
+
+        const remaining = model.getValueInRange({
+
+            startLineNumber: position.lineNumber,
+            startColumn: position.column,
+
+            endLineNumber: model.getLineCount(),
+
+            endColumn: model.getLineMaxColumn(
+                model.getLineCount()
+            )
+
+        });
+
+        if (remaining.startsWith("</" + tag + ">"))
+            return;
+
+        editor.executeEdits("auto-close-tag", [
+
+            {
+
+                range: new monaco.Range(
+
+                    position.lineNumber,
+                    position.column,
+
+                    position.lineNumber,
+                    position.column
+
+                ),
+
+                text: "</" + tag + ">"
+
+            }
+
+        ]);
+
+        editor.setPosition(position);
+
+    });
+
+
+    /* STRG + S */
+
+    editor.addCommand(
+
+        monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
+
+        function () {
+
+            saveProject();
+
+        }
+
+    );
+
+
+    /* MEDIENDATEIEN LADEN */
+
+    let mediaStorageReady = true;
+
+    try {
+
+        await openDatabase();
+
+        await loadMedia();
+
+    } catch (error) {
+
+        mediaStorageReady = false;
+
+        console.log(error);
+
+    }
+
+    openFile("index.html");
+
+    runCode();
+
+    status(mediaStorageReady
+        ? "✓ WebCode Studio bereit"
+        : "Editor bereit – Medienspeicher nicht verfügbar");
+
+});
+
+
+/* DATEI-EXPLORER */
+
+function renderFiles() {
+
+    const list = document.getElementById("files");
+
+    list.innerHTML = "";
+
+    const names = [
+
+        ...Object.keys(files),
+
+        ...Object.keys(mediaFiles)
+
+    ];
+
+    names.forEach(name => {
+
+        const div = document.createElement("div");
+
+        div.className = "file";
+
+        if (name === currentFile) {
+
+            div.classList.add("active");
+
+        }
+
+        const label = document.createElement("span");
+
+        label.className = "filename";
+
+        label.textContent = getIcon(name) + " " + name;
+
+        label.onclick = () => openFile(name);
+
+
+        const remove = document.createElement("span");
+
+        remove.className = "delete";
+
+        remove.textContent = "×";
+
+        remove.onclick = () => deleteFile(name);
+
+
+        div.appendChild(label);
+
+        div.appendChild(remove);
+
+        list.appendChild(div);
+
+    });
+
+}
+
+
+/* DATEI ÖFFNEN */
+
+function openFile(name) {
+
+    if (!editor) return;
+
+    currentFile = name;
+
+    document.getElementById("currentTab").textContent =
+        getIcon(name) + " " + name;
+
+    const mediaPreview = document.getElementById(
+        "mediaPreview"
+    );
+
+    mediaPreview.innerHTML = "";
+
+
+    /* BILD, VIDEO ODER AUDIO ÖFFNEN */
+
+    if (Object.hasOwn(mediaFiles, name)) {
+
+        document.getElementById("code").style.display =
+            "none";
+
+        mediaPreview.style.display = "flex";
+
+        const item = mediaFiles[name];
+
+        let element;
+
+        if (item.file.type.startsWith("image/")) {
+
+            element = document.createElement("img");
+
+        } else if (item.file.type.startsWith("video/")) {
+
+            element = document.createElement("video");
+
+            element.controls = true;
+
+        } else if (item.file.type.startsWith("audio/")) {
+
+            element = document.createElement("audio");
+
+            element.controls = true;
+
+        }
+
+        if (element) {
+
+            element.src = item.url;
+
+            mediaPreview.appendChild(element);
+
+        }
+
+        const title = document.createElement("h3");
+
+        title.textContent = name;
+
+        mediaPreview.appendChild(title);
+
+        const size = document.createElement("p");
+
+        size.textContent =
+            (item.file.size / 1024 / 1024).toFixed(2)
+            + " MB";
+
+        mediaPreview.appendChild(size);
+
+        renderFiles();
+
+        return;
+
+    }
+
+
+    /* CODE-DATEI ÖFFNEN */
+
+    mediaPreview.style.display = "none";
+
+    document.getElementById("code").style.display =
+        "block";
+
+    if (name.toLowerCase().endsWith(".html")) {
+
+        previewFile = name;
+
+    }
+
+    if (!models[name]) {
+
+        models[name] = monaco.editor.createModel(
+
+            files[name] ?? "",
+
+            getLanguage(name),
+
+            monaco.Uri.from({
+
+                scheme: "file",
+
+                path: "/" + name
+
+            })
+
+        );
+
+        models[name].onDidChangeContent(() => {
+
+            files[name] = models[name].getValue();
+
+            saveProject();
+
+            clearTimeout(timer);
+
+            timer = setTimeout(runCode, 500);
+
+        });
+
+    }
+
+    editor.setModel(models[name]);
+
+    editor.layout();
+
+    renderFiles();
+
+    runCode();
+
+    editor.focus();
+
+}
+
+
+/* NEUE DATEI */
+
+function newFile() {
+
+    if (!editor) return;
+
+    let name = prompt(
+        "Wie soll deine neue Datei heissen?",
+        "style2.css"
+    );
+
+    if (!name) return;
+
+    name = name.trim();
+
+    if (!name) return;
+
+    if (/[\/\\]/.test(name)) {
+
+        alert("Bitte nur einen Dateinamen eingeben.");
+
+        return;
+
+    }
+
+    if (
+
+        Object.hasOwn(files, name) ||
+
+        Object.hasOwn(mediaFiles, name)
+
+    ) {
+
+        alert("Diese Datei existiert bereits!");
+
+        return;
+
+    }
+
+    files[name] = "";
+
+    openFile(name);
+
+    saveProject();
+
+}
+
+
+/* MEDIENDATEIEN HOCHLADEN */
+
+async function uploadMedia(event) {
+
+    if (!editor) {
+
+        alert("Bitte warte, bis der Editor geladen ist.");
+
+        event.target.value = "";
+
+        return;
+
+    }
+
+    for (const file of event.target.files) {
+
+        if (
+
+            Object.hasOwn(files, file.name) ||
+
+            Object.hasOwn(mediaFiles, file.name)
+
+        ) {
+
+            alert(file.name + " existiert bereits!");
+
+            continue;
+
+        }
+
+        status("Datei wird geladen: " + file.name);
+
+        let stored = false;
+
+        try {
+
+            if (database) {
+
+                await storeMedia(file);
+
+                stored = true;
+
+            }
+
+        } catch (error) {
+
+            console.log(error);
+
+        }
+
+        mediaFiles[file.name] = {
+
+            file: file,
+
+            url: URL.createObjectURL(file)
+
+        };
+
+        renderFiles();
+
+        openFile(file.name);
+
+        runCode();
+
+        status(stored
+
+            ? "✓ " + file.name + " gespeichert"
+
+            : file.name + " nur für diese Sitzung geladen"
+
+        );
+
+    }
+
+    event.target.value = "";
+
+}
+
+
+document.getElementById("imageUpload")
+    .addEventListener("change", uploadMedia);
+
+document.getElementById("videoUpload")
+    .addEventListener("change", uploadMedia);
+
+document.getElementById("audioUpload")
+    .addEventListener("change", uploadMedia);
+
+
+/* DATEI LÖSCHEN */
+
+async function deleteFile(name) {
+
+    if (name === "index.html") {
+
+        alert("index.html kann nicht gelöscht werden!");
+
+        return;
+
+    }
+
+    if (!confirm(name + " wirklich löschen?"))
+        return;
+
+
+    if (Object.hasOwn(mediaFiles, name)) {
+
+        try {
+
+            if (database) await removeMedia(name);
+
+        } catch (error) {
+
+            status("Datei konnte nicht gelöscht werden.");
+
+            return;
+
+        }
+
+        if (currentFile === name) {
+
+            openFile("index.html");
+
+        }
+
+        URL.revokeObjectURL(mediaFiles[name].url);
+
+        delete mediaFiles[name];
+
+    } else {
+
+        if (currentFile === name) {
+
+            openFile("index.html");
+
+        }
+
+        if (previewFile === name) {
+
+            previewFile = "index.html";
+
+        }
+
+        if (models[name]) {
+
+            models[name].dispose();
+
+            delete models[name];
+
+        }
+
+        delete files[name];
+
+    }
+
+    renderFiles();
+
+    saveProject();
+
+    runCode();
+
+}
+
+
+/* MEDIEN-ADRESSE FINDEN */
+
+function getMediaURL(name) {
+
+    name = name.replace(/^\.\//, "");
+
+    if (Object.hasOwn(mediaFiles, name)) {
+
+        return mediaFiles[name].url;
+
+    }
+
+    if (Object.hasOwn(files, name) &&
+        files[name].startsWith("data:")) {
+
+        return files[name];
+
+    }
+
+    return null;
+
+}
+
+
+/* CSS HINTERGRUNDBILDER */
+
+function replaceCSSMedia(css) {
+
+    return css.replace(
+
+        /url\(\s*(['"]?)(.*?)\1\s*\)/g,
+
+        function (match, quote, name) {
+
+            const url = getMediaURL(name);
+
+            return url ? 'url("' + url + '")' : match;
+
+        }
+
+    );
+
+}
+
+
+/* WEBSEITE AUSFÜHREN */
+
+function runCode() {
+
+    let html = files[previewFile] || "";
+
+    const doc = new DOMParser().parseFromString(
+
+        html,
+
+        "text/html"
+
+    );
+
+
+    /* CSS DATEIEN */
+
+    doc.querySelectorAll('link[rel="stylesheet"][href]')
+
+        .forEach(link => {
+
+            const name = link.getAttribute("href")
+                .replace(/^\.\//, "");
+
+            if (Object.hasOwn(files, name)) {
+
+                const style = doc.createElement("style");
+
+                style.textContent = replaceCSSMedia(
+                    files[name]
+                ).replace(/<\/style/gi, "<\\/style");
+
+                link.replaceWith(style);
+
+            }
+
+        });
+
+
+    /* JAVASCRIPT DATEIEN */
+
+    doc.querySelectorAll("script[src]")
+
+        .forEach(oldScript => {
+
+            const name = oldScript.getAttribute("src")
+                .replace(/^\.\//, "");
+
+            if (Object.hasOwn(files, name)) {
+
+                const newScript = doc.createElement("script");
+
+                if (oldScript.hasAttribute("type")) {
+
+                    newScript.type = oldScript.type;
+
+                }
+
+                newScript.textContent = files[name]
+                    .replace(/<\/script/gi, "<\\/script");
+
+                oldScript.replaceWith(newScript);
+
+            }
+
+        });
+
+
+    /* BILDER, VIDEOS UND AUDIO */
+
+    doc.querySelectorAll(
+
+        "img[src], video[src], audio[src], source[src]"
+
+    ).forEach(element => {
+
+        const name = element.getAttribute("src");
+
+        const url = getMediaURL(name);
+
+        if (url) {
+
+            element.setAttribute("src", url);
+
+        }
+
+    });
+
+
+    /* VIDEO VORSCHAUBILDER */
+
+    doc.querySelectorAll("video[poster]")
+
+        .forEach(video => {
+
+            const url = getMediaURL(
+                video.getAttribute("poster")
+            );
+
+            if (url) video.setAttribute("poster", url);
+
+        });
+
+
+    /* CSS IM HTML */
+
+    doc.querySelectorAll("style").forEach(style => {
+
+        style.textContent = replaceCSSMedia(
+            style.textContent
+        ).replace(/<\/style/gi, "<\\/style");
+
+    });
+
+
+    doc.querySelectorAll("[style]").forEach(element => {
+
+        element.setAttribute(
+
+            "style",
+
+            replaceCSSMedia(
+                element.getAttribute("style")
+            )
+
+        );
+
+    });
+
+
+    document.getElementById("preview").srcdoc =
+
+        "<!DOCTYPE html>" + doc.documentElement.outerHTML;
+
+}
+
+
+/* PROJEKT SPEICHERN */
+
+function saveProject() {
+
+    try {
+
+        localStorage.setItem(
+
+            "webcode-project",
+
+            JSON.stringify(files)
+
+        );
+
+        status("✓ Code gespeichert | " + currentFile);
+
+    } catch (error) {
+
+        status("Code konnte nicht gespeichert werden.");
+
+    }
+
+}
+
+
+/* DATEI DOWNLOADEN */
+
+function downloadFile() {
+
+    let blob;
+
+    if (Object.hasOwn(mediaFiles, currentFile)) {
+
+        blob = mediaFiles[currentFile].file;
+
+    } else {
+
+        blob = new Blob(
+
+            [files[currentFile]],
+
+            { type: "text/plain" }
+
+        );
+
+    }
+
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+
+    a.href = url;
+
+    a.download = currentFile;
+
+    a.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+}
+
+
+/* VORSCHAU EIN- UND AUSBLENDEN */
+
+function togglePreview() {
+
+    previewVisible = !previewVisible;
+
+    document.getElementById("previewPanel").style.display =
+
+        previewVisible ? "flex" : "none";
+
+    if (editor) editor.layout();
+
+}
+
+
+/* VOLLBILDMODUS */
+
+async function toggleFullscreen() {
+
+    try {
+
+        if (!document.fullscreenElement) {
+
+            await document.documentElement.requestFullscreen();
+
+        } else {
+
+            await document.exitFullscreen();
+
+        }
+
+    } catch (error) {
+
+        status("Vollbildmodus nicht verfügbar.");
+
+    }
+
+}
+
+</script>
+
+</body>
+</html>

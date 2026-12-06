@@ -1,2 +1,0 @@
-# WebCode-Studio
-Html Editor
